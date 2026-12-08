@@ -14,6 +14,7 @@ def substitute(formula: Formula, var: str, expr: Expr) -> Formula:
     Должна корректно обрабатывать захват связанных переменных
     (Forall / Exists).
     """
+    raise NotImplementedError("Роль 3 должна реализовать")
 
 
 def wp(command: Cmd, post: Formula) -> Formula:
@@ -28,3 +29,4 @@ def wp(command: Cmd, post: Formula) -> Formula:
     - wp(assert P, Q)                = P ∧ Q
     - wp(assume P, Q)                = P -> Q
     """
+    raise NotImplementedError("Роль 3 должна реализовать")

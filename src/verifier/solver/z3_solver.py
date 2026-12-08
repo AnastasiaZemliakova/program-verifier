@@ -9,3 +9,4 @@ class Z3Solver(Solver):
         self.timeout_ms = timeout_ms
 
     def solve(self, vcs: List[VC]) -> Verdict:
+        raise NotImplementedError("Роль 5 должна реализовать")

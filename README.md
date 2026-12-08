@@ -23,7 +23,7 @@ program-verifier/
 │   └── golden/                    # Эталонные тесты
 │
 ├── examples/                      # Примеры аннотированных программ
-├── interfaces.md.md               # Главный архитектурный документ (контракты)
+├── interfaces.md                  # Главный архитектурный документ (контракты)
 │
 ├── .github/workflows/             # CI
 └── README.md

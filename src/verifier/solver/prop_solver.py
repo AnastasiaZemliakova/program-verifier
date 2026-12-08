@@ -10,3 +10,4 @@ class PropSolver(Solver):
     Нужен для кросс-проверки с Z3
     """
     def solve(self, vcs: List[VC]) -> Verdict:
+        raise NotImplementedError("Роль 6 должна реализовать")

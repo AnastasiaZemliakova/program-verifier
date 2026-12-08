@@ -26,3 +26,4 @@ def generate_vcs(program: Program) -> List[VC]:
         - I ∧ b  -> wp(body, I) (сохранение инварианта)
     3. Все assert превращаются в отдельные VC.
     """
+    raise NotImplementedError("Роль 4 должна реализовать")

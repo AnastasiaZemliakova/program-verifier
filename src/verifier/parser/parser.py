@@ -15,3 +15,4 @@ def parse(source: str) -> Program:
     Возвращает полностью построенный Program.
     При ошибке бросает ParseError с указанием строки и столбца.
     """
+    raise NotImplementedError("Роль 2 должна реализовать")
