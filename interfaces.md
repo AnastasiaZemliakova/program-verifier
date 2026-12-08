@@ -1,7 +1,7 @@
 # Интерфейсы модулей
 
 Этот документ является **единым источником правды** по контрактам между всеми модулями проекта.
-Цель файла — чтобы разные роли могли разрабатывать свои части параллельно и потом стыковать их без сюрпризов.
+Цель файла — чтобы разные роли могли разрабатывать свои части параллельно и потом стыковать их.
 
 ## Правила работы с этим файлом:
 1. Перед добавлением нового публичного типа, класса или функции — сначала описать их в этом файле.
@@ -11,25 +11,22 @@
 ## Любые изменения только через обсуждение.
 
 
-## 1. Вердикт (результат работы верификатора)
-
-```python
-from dataclasses import dataclass
-from typing import Any, Literal
-
-@dataclass
+## 1. Вердикт (verifier.verdict)
+```Python
+@dataclass(frozen=True)
 class Verdict:
     status: Literal["proved", "failed", "unknown"]
-    model: dict[str, Any] | None = None      # только при status == "failed"
-    reason: str | None = None                # только при status == "unknown"
-    failed_vcs: list[str] | None = None      # опционально: какие VC упали
+    model: Optional[Dict[str, Any]] = None       # только при status == "failed"
+    reason: Optional[str] = None                 # только при status == "unknown"
+    failed_vcs: Optional[List[VC]] = None        # какие VC не прошли
 ```
 Расшифровка статусов:
-- proved — все Verification Conditions общезначимы (решатель вернул unsat)
-- failed — найден контрпример (конкретные значения переменных лежат в model)
-- unknown — решатель не смог дать ответ (часто из-за нелинейной арифметики)
+proved — все Verification Conditions общезначимы (решатель вернул unsat)
+failed — найден контрпример (конкретные значения переменных лежат в model)
+unknown — решатель не смог дать ответ
 
-## 2. Abstract Syntax Tree (verifier.ast)Основные типы:
+## 2. Abstract Syntax Tree (verifier.ast)
+Основные типы:
 Expr — выражения
 Formula — логические формулы
 Cmd — команды языка
@@ -39,7 +36,10 @@ Program — программа целиком (requires, ensures, body)
 ## 3. Парсер (verifier.parser)
 ```python
 def parse(source: str) -> Program:
-    ...
+    """
+    Парсит исходный текст программы с аннотациями.
+    При ошибке бросает ParseError.
+    """
 
 class ParseError(Exception):
     def __init__(self, message: str, line: int, column: int): ...
@@ -79,10 +79,11 @@ def generate_vcs(program: Program) -> List[VC]:
 ```Python
 class Solver(ABC):
     def solve(self, vcs: List[VC]) -> Verdict:
-        ...Реализации:
+        ...
+```
+Реализации:
 Z3Solver — основная (Роль 5)
 PropSolver — пропозициональный решатель (Роль 6)
-```
 
 ## 7 Pipeline
 ```Python

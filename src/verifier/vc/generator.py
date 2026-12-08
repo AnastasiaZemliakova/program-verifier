@@ -1,8 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Optional
-from verifier.ast import Program, Formula, While
-from verifier.wp import wp
+from verifier.ast import Program, Formula
 
 
 @dataclass(frozen=True)
@@ -26,4 +25,4 @@ def generate_vcs(program: Program) -> List[VC]:
         - I ∧ b  -> wp(body, I) (сохранение инварианта)
     3. Все assert превращаются в отдельные VC.
     """
-    raise NotImplementedError("Роль 4 должна реализовать")
+    raise NotImplementedError("Роль 4 должна реализовать generate_vcs")
