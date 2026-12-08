@@ -5,7 +5,7 @@
 - Проект реализуется в рамках коллоквиума ([ссылка на задание](https://docs.google.com/document/d/13kJ4TiMGvOOYHXz_vu3ybFTZ5ju2YFo-BrKMZioy6Ns/edit?tab=t.0)), 
 
 ## Структура репозитория
-
+```text
 program-verifier/
 ├── src/
 │   └── verifier/                  # Основной пакет
@@ -23,12 +23,11 @@ program-verifier/
 │   └── golden/                    # Эталонные тесты
 │
 ├── examples/                      # Примеры аннотированных программ
-├── docs/
-│   └── architecture.md            # Главный архитектурный документ (контракты)
+├── interfaces.md.md               # Главный архитектурный документ (контракты)
 │
 ├── .github/workflows/             # CI
 └── README.md
-
+```
 
 ## Состав команды:
 
