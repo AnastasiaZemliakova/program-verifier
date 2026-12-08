@@ -4,12 +4,9 @@
 Цель файла — чтобы разные роли могли разрабатывать свои части параллельно и потом стыковать их без сюрпризов.
 
 ## Правила работы с этим файлом:
-0. Проверь не существует ли уже необходимый тебе тип в этом файле.
 1. Перед добавлением нового публичного типа, класса или функции — сначала описать их в этом файле.
-2. Если нужно изменить уже существующий контракт — ТОЛЬКО через согласование.
+2. Если нужно изменить уже существующий контракт — только через согласование.
 3. После подтверждения изменения — обновить этот файл, и только потом менять код.
-4. Все участники обязаны использовать типы и сигнатуры, описанные здесь.
-5. Документ будет уточняться и дополняться по ходу проекта.
 
 ## Любые изменения только через обсуждение.
 
@@ -32,58 +29,66 @@ class Verdict:
 - failed — найден контрпример (конкретные значения переменных лежат в model)
 - unknown — решатель не смог дать ответ (часто из-за нелинейной арифметики)
 
-## 2. Основные типы AST (пока предварительные)
-Для ролей 2 и 3
+## 2. Abstract Syntax Tree (verifier.ast)Основные типы:
+Expr — выражения
+Formula — логические формулы
+Cmd — команды языка
+Program — программа целиком (requires, ensures, body)
+Подробные определения находятся в src/verifier/ast/nodes.py.
 
-2.1. Выражения и формулы
+## 3. Парсер (verifier.parser)
 ```python
-# Псевдокод / предварительные типы
-Expr = ...          # арифметические выражения 
-Formula = ...       # логические формулы 
+def parse(source: str) -> Program:
+    ...
+
+class ParseError(Exception):
+    def __init__(self, message: str, line: int, column: int): ...
 ```
 
-2.2. Команды языка
-
-
-2.3. Аннотации функции
-
-
-## 3. Weakest Precondition
-Роль 3
+## 4. Weakest Precondition (verifier.wp)
 ```Python
+def substitute(formula: Formula, var: str, expr: Expr) -> Formula:
+    """Корректная подстановка с обработкой захвата переменных."""
+
 def wp(command: Cmd, post: Formula) -> Formula:
     """
-    Вычисляет weakest precondition команды `command`
-    относительно постусловия `post`.
+    Вычисляет weakest precondition.
+    Для while возвращает инвариант (приближённый wp).
     """
 ```
 
-## 4. Генерация условий корректности 
-Роль 4
-``` Python
-def generate_vcs(program: AnnotatedProgram) -> list[Formula]:
+## 5. Генерация Verification Conditions (verifier.vc)
+```Python
+@dataclass(frozen=True)
+class VC:
+    name: str
+    formula: Formula
+    location: Optional[str] = None
+
+def generate_vcs(program: Program) -> List[VC]:
     """
-    Возвращает список Verification Conditions.
-    Включает:
-    - requires -> wp(body, ensures)
-    - для каждого цикла: I ∧ ¬b -> Q
-    - для каждого цикла: I ∧ b -> wp(body, I)
+    Генерирует все VC:
+    - requires → wp(body, ensures)
+    - для каждого while: I ∧ ¬b → Q
+    - для каждого while: I ∧ b → wp(body, I)
     - условия от assert
     """
 ```
 
-## 5. Решатели
-Роль 5 и Роль 6
+## 6 Решатели (verifier.solver)
 ```Python
-class Solver:
-    def check(self, formula: Formula) -> Verdict:
-        """
-        Проверяет формулу.
-        Возвращает Verdict со статусом proved / failed / unknown.
-        """
-        pass
-
+class Solver(ABC):
+    def solve(self, vcs: List[VC]) -> Verdict:
+        ...Реализации:
+Z3Solver — основная (Роль 5)
+PropSolver — пропозициональный решатель (Роль 6)
 ```
-Должно быть две реализации (на один интерфейс):
-- Z3Solver
-- PropositionalSolver (для булевого фрагмента)
+
+## 7 Pipeline
+```Python
+def verify(source: str, solver: Solver) -> Verdict:
+    """
+    Полный путь:
+    parse → generate_vcs → solver.solve
+    """
+```

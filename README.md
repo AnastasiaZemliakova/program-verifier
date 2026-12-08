@@ -6,26 +6,29 @@
 
 ## Структура репозитория
 
-```text
-src/
-  parser/       # Лексер и парсер языка + аннотаций
-  ast/          # Абстрактное синтаксическое дерево
-  wp/           # Вычисление weakest precondition
-  vc/           # Генерация условий корректности (VC)
-  solver/
-    z3/         # Адаптер Z3
-    prop/       # Собственный пропозициональный решатель
-  ui/           # CLI / веб-интерфейс
-  lib/          # Библиотека аннотированных программ
-tests/
-  unit/
-  integration/
-  golden/       # Эталонные тесты
-docs/           # Документация и интерфейсы
-examples/       # Примеры программ
-```
+program-verifier/
+├── src/
+│   └── verifier/                  # Основной пакет
+│       ├── ast/                   # Abstract Syntax Tree
+│       ├── parser/                # Лексер и парсер
+│       ├── wp/                    # Weakest Precondition
+│       ├── vc/                    # Генерация Verification Conditions
+│       ├── solver/                # Решатели (Z3 + свой)
+│       ├── verdict.py             # Результат верификации
+│       └── pipeline.py            # Полный путь verify()
+│
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── golden/                    # Эталонные тесты
+│
+├── examples/                      # Примеры аннотированных программ
+├── docs/
+│   └── architecture.md            # Главный архитектурный документ (контракты)
+│
+├── .github/workflows/             # CI
+└── README.md
 
-interfaces.md - Общий файл по контрактам между всеми модулями проекта.
 
 ## Состав команды:
 
