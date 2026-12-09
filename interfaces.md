@@ -47,6 +47,12 @@ class ParseError(Exception):
 
 ## 4. Weakest Precondition (verifier.wp)
 ```Python
+def _free_vars(node) -> set[str]:
+    """Множество свободных переменных в выражении/формуле."""
+
+def _fresh_name(base: str, forbidden: set[str]) -> str:
+    """Свежее имя, не встречающееся в forbidden."""
+    
 def substitute(formula: Formula, var: str, expr: Expr) -> Formula:
     """Корректная подстановка с обработкой захвата переменных."""
 
