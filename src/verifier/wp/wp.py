@@ -7,24 +7,24 @@ from verifier.ast import (
     Var, Const, BinOp, UnaryOp
 )
 
-def _free_vars(node) -> set[str]:
+def free_vars(node) -> set[str]:
     """Множество свободных переменных в выражении/формуле."""
     if isinstance(node, Var):
         return {node.name}
     if isinstance(node, Const):
         return set()
     if isinstance(node, UnaryOp):
-        return _free_vars(node.expr)
+        return free_vars(node.expr)
     if isinstance(node, BinOp):
-        return _free_vars(node.left) | _free_vars(node.right)
+        return free_vars(node.left) | free_vars(node.right)
     if isinstance(node, Not):
-        return _free_vars(node.formula)
+        return free_vars(node.formula)
     if isinstance(node, (And, Or, Implies)):
-        return _free_vars(node.left) | _free_vars(node.right)
+        return free_vars(node.left) | free_vars(node.right)
     if isinstance(node, Forall):
-        return _free_vars(node.body) - {node.var}
+        return free_vars(node.body) - {node.var}
     if isinstance(node, Exists):
-        return _free_vars(node.body) - {node.var}
+        return free_vars(node.body) - {node.var}
     raise TypeError(f"_free_vars: неожиданный узел {type(node).__name__}")
 
 
@@ -80,10 +80,10 @@ def substitute(formula: Formula, var: str, expr: Expr) -> Formula:
     if isinstance(formula, Forall):
         if formula.var == var:
             return formula  # связанная переменная затеняет var
-        if formula.var not in _free_vars(expr):
+        if formula.var not in free_vars(expr):
             return Forall(formula.var, substitute(formula.body, var, expr))
         # Иначе — переименовываем связанную переменную
-        forbidden = _free_vars(formula.body) | _free_vars(expr) | {var}
+        forbidden = free_vars(formula.body) | free_vars(expr) | {var}
         fresh = _fresh_name(formula.var, forbidden)
         renamed = substitute(formula.body, formula.var, Var(fresh))
         return Forall(fresh, substitute(renamed, var, expr))
@@ -91,9 +91,9 @@ def substitute(formula: Formula, var: str, expr: Expr) -> Formula:
     if isinstance(formula, Exists):
         if formula.var == var:
             return formula
-        if formula.var not in _free_vars(expr):
+        if formula.var not in free_vars(expr):
             return Exists(formula.var, substitute(formula.body, var, expr))
-        forbidden = _free_vars(formula.body) | _free_vars(expr) | {var}
+        forbidden = free_vars(formula.body) | free_vars(expr) | {var}
         fresh = _fresh_name(formula.var, forbidden)
         renamed = substitute(formula.body, formula.var, Var(fresh))
         return Exists(fresh, substitute(renamed, var, expr))
