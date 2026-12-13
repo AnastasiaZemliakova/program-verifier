@@ -1,6 +1,6 @@
 import re
 from typing import List, NamedTuple
-from verifier.ast.nodes import (
+from verifier.ast import (
     Program, Cmd, Skip, Assign, Seq, If, While, Assert, Assume,
     Formula, Expr, Var, Const, BinOp, UnaryOp, Not, And, Or, Implies, Forall, Exists
 )
@@ -27,20 +27,20 @@ TOKEN_REGEX = [
     ('INT', r'\d+'),
     ('ID', r'[a-zA-Z_][a-zA-Z0-9_]*'),
     ('ASSIGN', r':='),
-    ('IMPLIES', r'->'),
+    ('IMPLIES', r'->|=>'),
     ('LE', r'<='),
     ('GE', r'>='),
-    ('EQ', r'='),
+    ('EQ', r'==|='),
     ('LT', r'<'),
     ('GT', r'>'),
     ('PLUS', r'\+'),
     ('MINUS', r'-'),
     ('MUL', r'\*'),
+    ('AND', r'/\\|&&|∧'),
+    ('OR', r'\\/|\|\||∨'),
     ('DIV', r'/'),
     ('MOD', r'%'),
-    ('AND', r'∧'),  # Альтернатива: /\
-    ('OR', r'∨'),  # Альтернатива: \/
-    ('NOT', r'¬'),  # Альтернатива: !
+    ('NOT', r'!|¬'),
     ('LPAREN', r'\('),
     ('RPAREN', r'\)'),
     ('LBRACE', r'\{'),
@@ -51,7 +51,8 @@ TOKEN_REGEX = [
 
 KEYWORDS = {
     'requires', 'ensures', 'invariant', 'variant', 'skip', 'if', 'then', 'else',
-    'while', 'do', 'assert', 'assume', 'true', 'false', 'forall', 'exists'
+    'while', 'do', 'assert', 'assume', 'true', 'false', 'forall', 'exists',
+    'and', 'or', 'not'  # Слова для логики
 }
 
 
@@ -156,7 +157,6 @@ class Parser:
             self.consume('INVARIANT')
             inv = self.parse_formula()
 
-            # Обработка необязательного variant
             variant = None
             if self.peek().type == 'SEMICOLON':
                 self.consume('SEMICOLON')
@@ -175,7 +175,7 @@ class Parser:
         else:
             raise ParseError(f"Unexpected token in command: '{token.value}'", token.line, token.col)
 
-    # --- Парсинг логики ---
+    # --- Парсинг логики (Приоритет: Implies -> Or -> And -> Not -> Atom) ---
     def parse_formula(self) -> Formula:
         return self.parse_implies()
 
@@ -217,7 +217,7 @@ class Parser:
         elif token.type in ('FORALL', 'EXISTS'):
             quant = self.consume(token.type).type
             var = self.consume('ID').value
-            self.consume('DOT')  # Синтаксис: forall x . P
+            self.consume('DOT')
             body = self.parse_formula()
             return Forall(var, body) if quant == 'FORALL' else Exists(var, body)
         elif token.type == 'LPAREN':
@@ -226,13 +226,21 @@ class Parser:
             self.consume('RPAREN')
             return f
         else:
-            # Атомарная формула — это просто выражение (включая сравнения)
-            return self.parse_expr()
+            # Сначала парсим левую часть как выражение (арифметику)
+            left = self.parse_expr()
+            # Проверяем, есть ли оператор сравнения
+            if self.peek().type in ('EQ', 'LT', 'LE', 'GT', 'GE'):
+                op = self.consume(self.peek().type).value
+                # Парсим правую часть как выражение
+                right = self.parse_expr()
+                return BinOp(op, left, right)
+            # Если сравнения нет, возвращаем как есть (булева переменная или константа)
+            return left
 
-    # --- Парсинг выражений (арифметика + сравнения) ---
+    # --- Парсинг выражений (Арифметика) ---
     def parse_expr(self) -> Expr:
         left = self.parse_term()
-        while self.peek().type in ('PLUS', 'MINUS', 'EQ', 'LT', 'LE', 'GT', 'GE'):
+        while self.peek().type in ('PLUS', 'MINUS'):
             op = self.consume(self.peek().type).value
             right = self.parse_term()
             left = BinOp(op, left, right)

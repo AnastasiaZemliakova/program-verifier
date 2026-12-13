@@ -1,9 +1,6 @@
 import unittest
 from verifier.parser.parser import parse, ParseError
-from verifier.ast.nodes import (
-    Program, While, Assign, If, Assert,
-    BinOp, Var, Const, And, Forall
-)
+from verifier.ast import Program, While, If, Assert, BinOp, Var, Const, Forall
 
 class TestParser(unittest.TestCase):
 
@@ -15,7 +12,6 @@ class TestParser(unittest.TestCase):
         """
         program = parse(source)
         self.assertIsInstance(program, Program)
-        # x >= 0 парсится как BinOp('>=', Var('x'), Const(0))
         self.assertIsInstance(program.requires, BinOp)
 
     def test_while_with_invariant_and_variant(self):
@@ -36,7 +32,6 @@ class TestParser(unittest.TestCase):
         self.assertIsInstance(program.body.variant, Var)
 
     def test_complex_logic_and_quantifiers(self):
-        # Проверка логических связок и кванторов
         source = """
         requires forall d . d > 0 -> x ∧ y
         ensures true
@@ -44,8 +39,33 @@ class TestParser(unittest.TestCase):
         """
         program = parse(source)
         self.assertIsInstance(program.requires, Forall)
-        # Внутри forall должно быть Implies, а внутри него And
-        # (Проверяем только верхний уровень, чтобы тест не был слишком хрупким)
+
+    def test_comparison_precedence(self):
+        # Проверка бага из ревью: a+b > c+d не должно парситься как ((a+b)>c)+d
+        source = """
+        requires a + b > c + d
+        ensures true
+        { skip }
+        """
+        program = parse(source)
+        self.assertIsInstance(program.requires, BinOp)
+        self.assertEqual(program.requires.op, '>')
+        # Левая часть должна быть суммой
+        self.assertIsInstance(program.requires.left, BinOp)
+        self.assertEqual(program.requires.left.op, '+')
+        # Правая часть тоже должна быть суммой
+        self.assertIsInstance(program.requires.right, BinOp)
+        self.assertEqual(program.requires.right.op, '+')
+
+    def test_alternative_logic_operators(self):
+        # Проверка &&, ||, !, а также слов and, or, not
+        source = r"""
+        requires (x > 0 && y > 0) /\ (a > 0 || b > 0) /\ not c
+        ensures true
+        { skip }
+        """
+        program = parse(source)
+        self.assertIsNotNone(program.requires)
 
     def test_parse_error_missing_requires(self):
         source = """
@@ -64,7 +84,6 @@ class TestParser(unittest.TestCase):
         """
         with self.assertRaises(ParseError) as context:
             parse(source)
-        # Ожидаем ошибку, так как после '+' нет операнда
         self.assertIn("Unexpected token", str(context.exception))
 
 if __name__ == '__main__':
