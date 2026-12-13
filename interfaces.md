@@ -79,6 +79,18 @@ def generate_vcs(program: Program) -> List[VC]:
     - для каждого while: I ∧ b → wp(body, I)
     - условия от assert
     """
+
+def normalize(formula):
+    """Рекурсивная нормализация формулы."""
+
+def _pull_quantifier(operator, left, right):
+    """
+    Пытается вынести квантор из левой или правой части
+    логической связки.
+
+    Вынос разрешён, если переменная квантора
+    не является свободной в другой части.
+    """
 ```
 
 ## 6 Решатели (verifier.solver)
