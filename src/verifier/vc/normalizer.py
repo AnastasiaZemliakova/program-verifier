@@ -3,7 +3,7 @@ from verifier.ast.nodes import (
     Var, Const, BinOp, UnaryOp, Not,
     And, Or, Implies, Forall, Exists
 )
-from verifier.wp.wp import free_vars, fresh_name
+from verifier.wp import free_vars, fresh_name
 
 
 def normalize(formula):
@@ -81,10 +81,6 @@ def normalize(formula):
     if isinstance(formula, Implies):
         left = normalize(formula.left)
         right = normalize(formula.right)
-        if isinstance(left, Const) and isinstance(left.value, bool):
-            return right if left.value else Const(True)
-        if isinstance(right, Const) and isinstance(right.value, bool):
-            return Const(True) if right.value else normalize(Not(left))
         # Вынос кванторов
         result = _pull_quantifier(Implies, left, right)
         if result is not None:
@@ -140,16 +136,21 @@ def _rename_bound_var(formula, old_var: str, new_var: str):
 def _pull_quantifier(operator, left, right):
     """
     Выносит квантор из левой или правой части логической связки.
-    При конфликте имён выполняет alpha-conversion.
-    Для левой части Implies тип квантора инвертируется.
+    При конфликте имён выполняет alpha-conversion, учитывая и свободные,
+    и связанные переменные во всей формуле.
     """
     # --- Вынос из ЛЕВОЙ части ---
     if isinstance(left, (Forall, Exists)):
         q_var = left.var
         other_fv = free_vars(right)
 
-        if q_var in other_fv:
-            forbidden = free_vars(left.body) | other_fv | {q_var}
+        # Собираем все запрещённые имена: свободные в другой части + все связанные в теле
+        all_bound_in_body = _bound_vars(left.body)
+        all_bound_in_other = _bound_vars(right)
+
+        if q_var in other_fv or q_var in all_bound_in_other:
+            # Если имя конфликтует, ищем новое
+            forbidden = free_vars(left.body) | other_fv | all_bound_in_body | all_bound_in_other | {q_var}
             fresh = fresh_name(q_var, forbidden)
             new_body = _rename_bound_var(left.body, q_var, fresh)
             target_var = fresh
@@ -157,7 +158,7 @@ def _pull_quantifier(operator, left, right):
             new_body = left.body
             target_var = q_var
 
-        # (Qx.P) -> R  ≡  Q'x.(P -> R), где Q' — двойственный квантор
+        # Для импликации: (Qx.P) -> R  ≡  Q'x.(P -> R)
         if operator is Implies:
             new_quant = Exists if isinstance(left, Forall) else Forall
             return new_quant(target_var, Implies(new_body, right))
@@ -170,8 +171,11 @@ def _pull_quantifier(operator, left, right):
         q_var = right.var
         other_fv = free_vars(left)
 
-        if q_var in other_fv:
-            forbidden = free_vars(right.body) | other_fv | {q_var}
+        all_bound_in_body = _bound_vars(right.body)
+        all_bound_in_other = _bound_vars(left)
+
+        if q_var in other_fv or q_var in all_bound_in_other:
+            forbidden = free_vars(right.body) | other_fv | all_bound_in_body | all_bound_in_other | {q_var}
             fresh = fresh_name(q_var, forbidden)
             new_body = _rename_bound_var(right.body, q_var, fresh)
             target_var = fresh
@@ -183,3 +187,22 @@ def _pull_quantifier(operator, left, right):
         return type(right)(target_var, operator(left, new_body))
 
     return None
+
+
+def _bound_vars(formula) -> set[str]:
+    """Возвращает множество всех связанных переменных в формуле."""
+    if isinstance(formula, (Var, Const)):
+        return set()
+    if isinstance(formula, UnaryOp):
+        return _bound_vars(formula.expr)
+    if isinstance(formula, BinOp):
+        return _bound_vars(formula.left) | _bound_vars(formula.right)
+    if isinstance(formula, Not):
+        return _bound_vars(formula.formula)
+    if isinstance(formula, (And, Or, Implies)):
+        return _bound_vars(formula.left) | _bound_vars(formula.right)
+    if isinstance(formula, Forall):
+        return {formula.var} | _bound_vars(formula.body)
+    if isinstance(formula, Exists):
+        return {formula.var} | _bound_vars(formula.body)
+    return set()
