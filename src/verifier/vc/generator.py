@@ -14,7 +14,7 @@ class VC:
     """Одно условие корректности."""
     name: str
     formula: Formula
-    location: Optional[str] = None
+    location: Optional[str] = None # для UI: откуда взялась VC
 
     def __str__(self) -> str:
         return f"{self.name}: {self.formula}"
@@ -42,7 +42,7 @@ def generate_vcs(program: Program) -> List[VC]:
     ))
 
     # 2. VC для циклов (инварианты)
-    _collect_loop_vcs(vcs, program.body, program.ensures)
+    _collect_loop_vcs(vcs, program.body, program.ensures, program.requires)
 
     # 3. VC для assert
     _collect_assert_vcs(vcs, program.body, program.requires)
@@ -50,22 +50,44 @@ def generate_vcs(program: Program) -> List[VC]:
     return vcs
 
 
-def _collect_loop_vcs(vcs: List[VC], cmd: Cmd, post: Formula, path: str = "program") -> None:
-    """Рекурсивный сбор VC для while-циклов."""
+def _collect_loop_vcs(vcs: List[VC], cmd: Cmd, post: Formula, context: Formula, path: str = "program") -> None:
+    """
+    Рекурсивный сбор VC для while-циклов.
+    context — условие достижения текущей точки (path condition + внешние инварианты).
+    """
     if isinstance(cmd, Seq):
         # Для c1 постусловием является wp(c2, post)
-        _collect_loop_vcs(vcs, cmd.second, post, f"{path}.second")
-        _collect_loop_vcs(vcs, cmd.first, wp(cmd.second, post), f"{path}.first")
+        # Контекст для c1 тот же, что и для всей Seq
+        _collect_loop_vcs(vcs, cmd.first, wp(cmd.second, post), context, f"{path}.first")
+        # Для c2 постусловие остаётся post, контекст тот же
+        _collect_loop_vcs(vcs, cmd.second, post, context, f"{path}.second")
 
     elif isinstance(cmd, If):
-        _collect_loop_vcs(vcs, cmd.then_branch, post, f"{path}.then")
-        _collect_loop_vcs(vcs, cmd.else_branch, post, f"{path}.else")
+        # Условие ветвления добавляется к контексту для соответствующей ветки
+        _collect_loop_vcs(
+            vcs, cmd.then_branch, post,
+            And(context, cmd.cond),
+            f"{path}.then"
+        )
+        _collect_loop_vcs(
+            vcs, cmd.else_branch, post,
+            And(context, Not(cmd.cond)),
+            f"{path}.else"
+        )
 
     elif isinstance(cmd, While):
         inv = cmd.invariant
         cond = cmd.cond
 
-        # VC выхода: I ∧ ¬b → Q
+        # VC инициализации: context -> I
+        init_vc = Implies(context, inv)
+        vcs.append(VC(
+            name=f"loop_init_{path}",
+            formula=normalize(init_vc),
+            location=path
+        ))
+
+        # VC выхода: I ∧ ¬b → post
         exit_vc = Implies(And(inv, Not(cond)), post)
         vcs.append(VC(
             name=f"loop_exit_{path}",
@@ -82,8 +104,9 @@ def _collect_loop_vcs(vcs: List[VC], cmd: Cmd, post: Formula, path: str = "progr
         ))
 
         # Рекурсия внутрь тела цикла
-        _collect_loop_vcs(vcs, cmd.body, inv, f"{path}.while_body")
-    # Skip, Assign, Assert, Assume не содержат вложенных циклов
+        # Новый контекст: текущий context + I ∧ b
+        loop_body_context = And(context, And(inv, cond))
+        _collect_loop_vcs(vcs, cmd.body, inv, loop_body_context, f"{path}.body")
 
 
 def _collect_assert_vcs(vcs: List[VC], cmd: Cmd, context: Formula, path: str = "program") -> None:
@@ -92,6 +115,7 @@ def _collect_assert_vcs(vcs: List[VC], cmd: Cmd, context: Formula, path: str = "
     context — условие пути (path condition), при котором достигается данная точка.
     """
     if isinstance(cmd, Seq):
+        # Path condition не меняется в Seq (частичная корректность)
         _collect_assert_vcs(vcs, cmd.first, context, f"{path}.first")
         _collect_assert_vcs(vcs, cmd.second, context, f"{path}.second")
 
