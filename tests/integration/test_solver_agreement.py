@@ -42,13 +42,14 @@ def evaluates_to_true(formula, values):
 
 @settings(max_examples=100, deadline=None)
 @given(formula=BOOLEAN_FORMULAS)
-def test_solvers_agree_with_truth_table(z3_solver, prop_solver, formula):
+def test_solvers_agree_with_truth_table(z3_solver, prop_solver, assert_verdict, formula):
     valuations = (dict(zip(NAMES, bits)) for bits in product((False, True), repeat=len(NAMES)))
     is_valid = all(evaluates_to_true(formula, values) for values in valuations)
     expected = "proved" if is_valid else "failed"
     vc = VC("generated_boolean_formula", formula)
 
-    assert z3_solver.solve([vc]).status == prop_solver.solve([vc]).status == expected
+    for solver in (z3_solver, prop_solver):
+        assert_verdict(solver.solve([vc]), expected, solver=type(solver).__name__, vcs=[vc])
 
 
 def branching_programs(formula):
@@ -82,10 +83,11 @@ def test_wp_on_correct_and_broken_programs(formula):
 @settings(max_examples=100, deadline=None)
 @given(formula=BOOLEAN_FORMULAS)
 def test_solvers_agree_on_correct_and_broken_programs(
-    vc_generator, z3_solver, prop_solver, formula,
+    vc_generator, z3_solver, prop_solver, assert_verdict, formula,
 ):
     correct, broken = branching_programs(formula)
     for program, expected in ((correct, "proved"), (broken, "failed")):
         vcs = vc_generator(program)
         assert vcs
-        assert z3_solver.solve(vcs).status == prop_solver.solve(vcs).status == expected
+        for solver in (z3_solver, prop_solver):
+            assert_verdict(solver.solve(vcs), expected, solver=type(solver).__name__, vcs=vcs)

@@ -1,37 +1,43 @@
 import pytest
 
-from verifier.ast import Const, Program, Skip
 from verifier.solver import PropSolver, Z3Solver
-from verifier.vc import VC, generate_vcs
+from verifier.vc import generate_vcs
 
 
 @pytest.fixture(scope="session")
 def vc_generator():
-    program = Program(Const(True), Const(True), Skip())
-    try:
-        generate_vcs(program)
-    except NotImplementedError as error:
-        if str(error) != "Генератор условий корректности ещё не реализован":
-            raise
-        pytest.skip("Генератор условий корректности ещё не реализован")
     return generate_vcs
 
 
 @pytest.fixture(scope="session")
 def z3_solver():
-    return _require_solver(Z3Solver(), "Решатель Z3 ещё не реализован")
+    return Z3Solver()
 
 
 @pytest.fixture(scope="session")
 def prop_solver():
-    return _require_solver(PropSolver(), "Булевый решатель ещё не реализован")
+    return PropSolver()
 
 
-def _require_solver(solver, stub_message):
-    try:
-        solver.solve([VC("trivial", Const(True))])
-    except NotImplementedError as error:
-        if str(error) != stub_message:
-            raise
-        pytest.skip(f"{type(solver).__name__} ещё не реализован")
-    return solver
+@pytest.fixture(scope="session")
+def assert_verdict():
+    def check(verdict, expected, *, solver, vcs=(), source=None):
+        if verdict.status == expected:
+            return
+
+        conditions = verdict.failed_vcs or vcs
+        lines = [f"{solver}: ожидался вердикт {expected!r}, получен {verdict.status!r}."]
+        if verdict.reason:
+            lines.append(f"Причина: {verdict.reason}")
+        if verdict.model is not None:
+            lines.append(f"Контрпример: {verdict.model!r}")
+        if conditions:
+            lines.append("Условия корректности:")
+            for vc in conditions:
+                location = f" ({vc.location})" if vc.location else ""
+                lines.append(f"  {vc.name}{location}: {vc.formula!r}")
+        if source is not None:
+            lines.append(f"Исходная программа:\n{source.strip()}")
+        pytest.fail("\n".join(lines), pytrace=False)
+
+    return check

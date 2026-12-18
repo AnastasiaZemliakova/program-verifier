@@ -71,3 +71,12 @@ def test_substitution_preserves_free_variable_with_candidate_fresh_name():
 
     assert result.var not in {"y", free.name}
     assert result.body == BinOp("=", BinOp("+", Y, Var(result.var)), free)
+
+
+def test_assignment_substitution_respects_scope_in_compound_postcondition():
+    quantified = Forall("x", BinOp("=", X, X))
+    postcondition = And(quantified, Not(BinOp("=", X, Const(0))))
+
+    result = wp(Assign("x", Y), postcondition)
+
+    assert result == And(quantified, Not(BinOp("=", Y, Const(0))))

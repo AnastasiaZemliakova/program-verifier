@@ -117,11 +117,12 @@ def nested_loop(inner_update):
         ),
     ],
 )
-def test_annotated_program_verdict(program, expected, vc_generator, z3_solver):
+def test_annotated_program_verdict(program, expected, vc_generator, z3_solver, assert_verdict):
     vcs = vc_generator(program)
 
     assert vcs, "Для программы должно быть сгенерировано хотя бы одно VC"
     verdict = z3_solver.solve(vcs)
-    assert verdict.status == expected, verdict
+    assert_verdict(verdict, expected, solver="Z3Solver", vcs=vcs)
     if expected == "failed":
-        assert isinstance(verdict.model, dict), verdict
+        assert isinstance(verdict.model, dict), f"Контрпример отсутствует: {verdict!r}"
+        assert verdict.failed_vcs, f"Нарушенное условие отсутствует: {verdict!r}"
