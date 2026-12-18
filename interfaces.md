@@ -95,6 +95,9 @@ def _pull_quantifier(operator, left, right):
     При конфликте имён выполняет alpha-conversion.
     Для левой части Implies тип квантора инвертируется.
     """
+
+def _bound_vars(formula) -> set[str]:
+    """Возвращает множество всех связанных переменных в формуле."""
 ```
 
 ## 6 Решатели (verifier.solver)
