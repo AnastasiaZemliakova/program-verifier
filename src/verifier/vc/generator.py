@@ -1,9 +1,11 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Optional
-from verifier.ast import (Program, Formula, Cmd, Skip, Assign, Seq,
-                          If, While, Assert, Assume, Not, And, Implies)
-from .normalizer import normalize
+from verifier.ast import (
+    Program, Formula, Cmd, Skip, Assign, Seq,
+    If, While, Assert, Assume, Not, And, Implies
+)
+from normalizer import normalize
 from verifier.wp import wp
 
 
@@ -12,7 +14,7 @@ class VC:
     """Одно условие корректности."""
     name: str
     formula: Formula
-    location: Optional[str] = None  # для UI: откуда взялась VC
+    location: Optional[str] = None
 
     def __str__(self) -> str:
         return f"{self.name}: {self.formula}"
@@ -20,160 +22,94 @@ class VC:
 
 def generate_vcs(program: Program) -> List[VC]:
     """
-    Генерирует все Verification Conditions для программы.
-    Обязательные VC:
-    1. requires -> wp(body, ensures)
-    2. Для каждого while:
-        - I ∧ ¬b -> Q          (выход из цикла)
-        - I ∧ b  -> wp(body, I) (сохранение инварианта)
-    3. Все assert превращаются в отдельные VC.
+    Генерирует все VC:
+    - requires → wp(body, ensures)
+    - для каждого while: I ∧ ¬b → Q
+    - для каждого while: I ∧ b → wp(body, I)
+    - условия от assert
     """
     vcs: List[VC] = []
 
-    # -------------------------------------------------
-    # 1. Основное условие корректности программы
-    # -------------------------------------------------
-
-    main_wp = wp(program.body, program.ensures)
-
+    # 1. Основное условие: requires -> wp(body, ensures)
     main_vc = Implies(
         program.requires,
-        main_wp
+        wp(program.body, program.ensures)
     )
+    vcs.append(VC(
+        name=f"{program.name}_correctness",
+        formula=normalize(main_vc),
+        location="program"
+    ))
 
-    vcs.append(
-        VC(
-            name=f"{program.name}_correctness",
-            formula=normalize(main_vc),
-            location="program"
-        )
-    )
+    # 2. VC для циклов (инварианты)
+    _collect_loop_vcs(vcs, program.body, program.ensures)
 
-    # -------------------------------------------------
-    # 2. Дополнительные VC для циклов
-    # -------------------------------------------------
-
-    def process_command(
-            command: Cmd,
-            postcondition: Formula,
-            path: str = "program"
-    ) -> None:
-        """
-        Рекурсивно обходит AST и генерирует VC циклов.
-
-        postcondition — условие, которое должно выполняться
-        после рассматриваемой команды.
-        """
-
-        # Последовательность:
-        # c1; c2
-        if isinstance(command, Seq):
-
-            # Для второй команды постусловие остаётся прежним.
-            process_command(
-                command.second,
-                postcondition,
-                f"{path}.second"
-            )
-
-            # Для первой команды постусловие — WP второй.
-            first_post = wp(
-                command.second,
-                postcondition
-            )
-
-            process_command(
-                command.first,
-                first_post,
-                f"{path}.first"
-            )
-
-        # Ветвление
-        elif isinstance(command, If):
-
-            process_command(
-                command.then_branch,
-                postcondition,
-                f"{path}.then"
-            )
-
-            process_command(
-                command.else_branch,
-                postcondition,
-                f"{path}.else"
-            )
-
-        # Цикл
-        elif isinstance(command, While):
-
-            invariant = command.invariant
-            condition = command.cond
-
-            # VC №1:
-            # I AND NOT b -> Q
-            exit_vc = Implies(
-                And(
-                    invariant,
-                    Not(condition)
-                ),
-                postcondition
-            )
-
-            vcs.append(
-                VC(
-                    name=f"loop_exit_{len(vcs)}",
-                    formula=normalize(exit_vc),
-                    location=path
-                )
-            )
-
-            # VC №2:
-            # I AND b -> wp(body, I)
-            body_wp = wp(
-                command.body,
-                invariant
-            )
-
-            preservation_vc = Implies(
-                And(
-                    invariant,
-                    condition
-                ),
-                body_wp
-            )
-
-            vcs.append(
-                VC(
-                    name=f"loop_invariant_{len(vcs)}",
-                    formula=normalize(preservation_vc),
-                    location=path
-                )
-            )
-
-            # Проверяем вложенные циклы внутри тела.
-            process_command(
-                command.body,
-                invariant,
-                f"{path}.while_body"
-            )
-
-        # Остальные команды не содержат вложенных циклов.
-        elif isinstance(command, (
-                Skip,
-                Assign,
-                Assert,
-                Assume
-        )):
-            pass
-
-        else:
-            raise TypeError(
-                f"generator: неизвестная команда {type(command).__name__}"
-            )
-
-    process_command(
-        program.body,
-        program.ensures
-    )
+    # 3. VC для assert
+    _collect_assert_vcs(vcs, program.body, program.requires)
 
     return vcs
+
+
+def _collect_loop_vcs(vcs: List[VC], cmd: Cmd, post: Formula, path: str = "program") -> None:
+    """Рекурсивный сбор VC для while-циклов."""
+    if isinstance(cmd, Seq):
+        # Для c1 постусловием является wp(c2, post)
+        _collect_loop_vcs(vcs, cmd.second, post, f"{path}.second")
+        _collect_loop_vcs(vcs, cmd.first, wp(cmd.second, post), f"{path}.first")
+
+    elif isinstance(cmd, If):
+        _collect_loop_vcs(vcs, cmd.then_branch, post, f"{path}.then")
+        _collect_loop_vcs(vcs, cmd.else_branch, post, f"{path}.else")
+
+    elif isinstance(cmd, While):
+        inv = cmd.invariant
+        cond = cmd.cond
+
+        # VC выхода: I ∧ ¬b → Q
+        exit_vc = Implies(And(inv, Not(cond)), post)
+        vcs.append(VC(
+            name=f"loop_exit_{path}",
+            formula=normalize(exit_vc),
+            location=path
+        ))
+
+        # VC сохранения: I ∧ b → wp(body, I)
+        preserve_vc = Implies(And(inv, cond), wp(cmd.body, inv))
+        vcs.append(VC(
+            name=f"loop_preserve_{path}",
+            formula=normalize(preserve_vc),
+            location=path
+        ))
+
+        # Рекурсия внутрь тела цикла
+        _collect_loop_vcs(vcs, cmd.body, inv, f"{path}.while_body")
+    # Skip, Assign, Assert, Assume не содержат вложенных циклов
+
+
+def _collect_assert_vcs(vcs: List[VC], cmd: Cmd, context: Formula, path: str = "program") -> None:
+    """
+    Рекурсивный сбор VC для assert.
+    context — условие пути (path condition), при котором достигается данная точка.
+    """
+    if isinstance(cmd, Seq):
+        _collect_assert_vcs(vcs, cmd.first, context, f"{path}.first")
+        _collect_assert_vcs(vcs, cmd.second, context, f"{path}.second")
+
+    elif isinstance(cmd, If):
+        _collect_assert_vcs(vcs, cmd.then_branch, And(context, cmd.cond), f"{path}.then")
+        _collect_assert_vcs(vcs, cmd.else_branch, And(context, Not(cmd.cond)), f"{path}.else")
+
+    elif isinstance(cmd, While):
+        # Внутри цикла контекст = I ∧ b
+        loop_ctx = And(cmd.invariant, cmd.cond)
+        _collect_assert_vcs(vcs, cmd.body, loop_ctx, f"{path}.while_body")
+
+    elif isinstance(cmd, Assert):
+        # VC для assert P: context → P
+        vc = Implies(context, cmd.formula)
+        vcs.append(VC(
+            name=f"assert_{path}",
+            formula=normalize(vc),
+            location=path
+        ))
+    # Skip, Assign, Assume не генерируют assert-VC

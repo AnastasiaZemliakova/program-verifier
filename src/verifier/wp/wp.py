@@ -28,7 +28,7 @@ def free_vars(node) -> set[str]:
     raise TypeError(f"_free_vars: неожиданный узел {type(node).__name__}")
 
 
-def _fresh_name(base: str, forbidden: set[str]) -> str:
+def fresh_name(base: str, forbidden: set[str]) -> str:
     """Свежее имя, не встречающееся в forbidden."""
     i = 0
     while f"{base}__{i}" in forbidden:
@@ -84,7 +84,7 @@ def substitute(formula: Formula, var: str, expr: Expr) -> Formula:
             return Forall(formula.var, substitute(formula.body, var, expr))
         # Иначе — переименовываем связанную переменную
         forbidden = free_vars(formula.body) | free_vars(expr) | {var}
-        fresh = _fresh_name(formula.var, forbidden)
+        fresh = fresh_name(formula.var, forbidden)
         renamed = substitute(formula.body, formula.var, Var(fresh))
         return Forall(fresh, substitute(renamed, var, expr))
 
@@ -94,7 +94,7 @@ def substitute(formula: Formula, var: str, expr: Expr) -> Formula:
         if formula.var not in free_vars(expr):
             return Exists(formula.var, substitute(formula.body, var, expr))
         forbidden = free_vars(formula.body) | free_vars(expr) | {var}
-        fresh = _fresh_name(formula.var, forbidden)
+        fresh = fresh_name(formula.var, forbidden)
         renamed = substitute(formula.body, formula.var, Var(fresh))
         return Exists(fresh, substitute(renamed, var, expr))
 
