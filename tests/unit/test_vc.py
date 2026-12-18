@@ -25,7 +25,7 @@ def test_loop_generates_entry_preservation_and_exit_conditions():
 
     vcs = generate_vcs(program)
 
-    assert len(vcs) == 3, vcs
+    assert len(vcs) == 4, vcs
     assert vcs[0].formula == Implies(initial, invariant)
     assert Implies(And(invariant, Not(guard)), postcondition) in [vc.formula for vc in vcs]
     assert Implies(And(invariant, guard), BinOp("<=", increment, Const(2))) in [
