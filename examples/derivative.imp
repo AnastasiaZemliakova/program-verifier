@@ -1,0 +1,19 @@
+requires true
+ensures b0 = a1 and b1 = 2 * a2 and b2 = 3 * a3
+{
+    i := 0;
+    while i < 3 do {
+        invariant i >= 0 and i <= 3 and
+            (i >= 1 -> b0 = a1) and
+            (i >= 2 -> b1 = 2 * a2) and
+            (i >= 3 -> b2 = 3 * a3);
+        variant 3 - i
+    } {
+        if i = 0 then {
+            b0 := a1
+        } else {
+            if i = 1 then { b1 := 2 * a2 } else { b2 := 3 * a3 }
+        };
+        i := i + 1
+    }
+}

@@ -1,0 +1,14 @@
+requires a >= 0 and b >= 0 and (a > 0 or b > 0)
+ensures result > 0 and a % result = 0 and b % result = 0 and
+        (d > 0 and a % d = 0 and b % d = 0 -> d <= result)
+{
+    i := a + b;
+    while not (a % i = 0 and b % i = 0) do {
+        invariant a >= 0 and b >= 0 and (a > 0 or b > 0) and i >= 1 and
+            (d > 0 and a % d = 0 and b % d = 0 -> d <= i);
+        variant i
+    } {
+        i := i - 1
+    };
+    result := i
+}
