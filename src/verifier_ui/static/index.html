@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Верификатор программ</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Логика программ</p>
+      <h1>Верификатор программ</h1>
+      <p class="intro">Проверка частичной корректности программы по её спецификации.</p>
+    </header>
+
+    <section class="controls" aria-label="Параметры проверки">
+      <label id="example-control">Пример программы <select id="example"></select></label>
+      <label>Решатель <select id="solver">
+        <option value="z3">Z3 (SMT)</option>
+        <option value="prop">Пропозициональный (SAT)</option>
+      </select></label>
+      <button id="run">Проверить программу</button>
+    </section>
+
+    <div class="workspace">
+      <section class="card editor">
+        <div class="card-head"><h2>Исходный код</h2><span id="filename"></span></div>
+        <div class="editor-body">
+          <div class="gutter" id="gutter" aria-hidden="true"></div>
+          <div class="code-area">
+            <div id="highlight" aria-hidden="true"></div>
+            <textarea id="source" aria-label="Исходный код программы" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+          </div>
+        </div>
+        <p class="editor-foot">Код можно редактировать. Ctrl + Enter запускает проверку.</p>
+      </section>
+
+      <section class="card result" aria-live="polite">
+        <div class="card-head"><h2>Результат проверки</h2></div>
+        <div class="result-body">
+          <div id="verdict" class="verdict neutral"><span id="symbol" aria-hidden="true">–</span><strong id="verdict-title">Ожидание</strong></div>
+          <p id="description">Запустите проверку программы.</p>
+          <div id="details"></div>
+          <div class="summary">
+            <div><strong id="total">—</strong><span>Всего условий</span></div>
+            <div><strong id="passed">—</strong><span>Доказано</span></div>
+            <div><strong id="issues">—</strong><span>Не доказано</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card conditions-card">
+      <div class="card-head"><h2>Условия корректности (VC)</h2><span id="count"></span></div>
+      <div id="conditions"><p class="empty">Условия появятся после проверки.</p></div>
+    </section>
+    <footer>Верификатор программ · Проверка частичной корректности</footer>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
