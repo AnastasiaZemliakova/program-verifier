@@ -236,7 +236,7 @@ class Z3Solver(Solver):
             if op == "*":
                 return l * r
             if op == "/":
-                return z3.Div(l, r)
+                return l / r
             if op == "%":
                 return l % r
             if op == "<":
