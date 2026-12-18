@@ -8,8 +8,8 @@ class Verdict:
     status: Literal["proved", "failed", "unknown"]
     model: Optional[Dict[str, Any]] = None # при status == "failed"
     reason: Optional[str] = None # при status == "unknown"
-    failed_vcs: Optional[List[VC]] = None # какие именно VC непроверенные
     failed_vcs: Optional[List[VC]] = None # какие именно VC не удалось доказать / были опровергнуты
+    unknown_vcs: Optional[List[VC]] = None # VC, которые решатель не смог классифицировать
 
     def is_proved(self) -> bool:
         return self.status == "proved"

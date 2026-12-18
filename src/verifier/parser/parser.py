@@ -27,6 +27,7 @@ TOKEN_REGEX = [
     ('INT', r'\d+'),
     ('ID', r'[a-zA-Z_][a-zA-Z0-9_]*'),
     ('ASSIGN', r':='),
+    ('NE', r'!='),
     ('IMPLIES', r'->|=>'),
     ('LE', r'<='),
     ('GE', r'>='),
@@ -229,7 +230,7 @@ class Parser:
             # Сначала парсим левую часть как выражение (арифметику)
             left = self.parse_expr()
             # Проверяем, есть ли оператор сравнения
-            if self.peek().type in ('EQ', 'LT', 'LE', 'GT', 'GE'):
+            if self.peek().type in ('EQ', 'NE', 'LT', 'LE', 'GT', 'GE'):
                 op = self.consume(self.peek().type).value
                 # Парсим правую часть как выражение
                 right = self.parse_expr()
@@ -256,6 +257,9 @@ class Parser:
 
     def parse_factor(self) -> Expr:
         token = self.peek()
+        if token.type in ('TRUE', 'FALSE'):
+            self.consume(token.type)
+            return Const(token.type == 'TRUE')
         if token.type == 'INT':
             self.consume('INT')
             return Const(int(token.value))

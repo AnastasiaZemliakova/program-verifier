@@ -86,5 +86,24 @@ class TestParser(unittest.TestCase):
             parse(source)
         self.assertIn("Unexpected token", str(context.exception))
 
+    def test_parser_supports_not_equal(self):
+        source = """
+            requires x != 0
+            ensures x != 0
+            skip
+        """
+        program = parse(source)
+        self.assertIsNotNone(program)
+
+
+    def test_parser_supports_boolean_literals_in_comparisons(self):
+        source = """
+            requires p == true
+            ensures p == false
+            skip
+        """
+        program = parse(source)
+        self.assertIsNotNone(program)
+
 if __name__ == '__main__':
     unittest.main()
