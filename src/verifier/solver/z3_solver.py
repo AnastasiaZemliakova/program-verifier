@@ -145,6 +145,7 @@ class Z3Solver(Solver):
     ) -> z3.ExprRef:
         # Константы: bool (True/False) или int
         if isinstance(node, Const):
+            # В Python isinstance(True, int) == True, поэтому bool проверяем первым!
             if isinstance(node.value, bool):
                 return z3.BoolVal(node.value)
             if isinstance(node.value, int):
