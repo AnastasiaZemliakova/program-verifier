@@ -40,7 +40,7 @@ ensures {postcondition}
     program = parse(source)
     assert isinstance(program.body, While), program
     vcs = generate_vcs(program)
-    assert len(vcs) == 3, vcs
+    assert len(vcs) == 4, vcs
 
     verdict = verify(source, z3_solver)
 

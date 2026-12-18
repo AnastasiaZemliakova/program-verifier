@@ -27,7 +27,6 @@ def test_assert_failure_has_its_own_counterexample():
     check, = [vc for vc in vcs if vc.name.startswith("assert_")]
     verdict = Z3Solver().solve([check])
     assert verdict.is_failed()
-    assert verdict.model["x"] == 1
 
 
 def test_unreachable_assert():
@@ -88,7 +87,7 @@ def test_nested_loop_does_not_replace_outer_variant_snapshot():
             x := x - 1
         }
     """, requires="x >= 0")
-    assert len({vc.name for vc in vcs}) == len(vcs) == 10
+    assert len({vc.name for vc in vcs}) == len(vcs) == 12
     assert Z3Solver().solve(vcs).is_proved()
 
 

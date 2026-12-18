@@ -3,7 +3,7 @@ from verifier.ast.nodes import (
     Var, Const, BinOp, UnaryOp, Not,
     And, Or, Implies, Forall, Exists
 )
-from verifier.wp import free_vars, fresh_name
+from verifier.wp.wp import free_vars, fresh_name
 
 
 def normalize(formula):

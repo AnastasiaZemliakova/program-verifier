@@ -3,7 +3,8 @@ from verifier.ast.nodes import (
     Var, Const, BinOp, UnaryOp, Not, And, Or, Implies,
     Skip, Assign, Seq, If, While, Program, Assert, Forall, Exists
 )
-from verifier.generator import generate_vcs, normalize
+from verifier.vc.generator import generate_vcs
+from verifier.vc.normalizer import normalize
 
 
 # --- Вспомогательные функции для создания узлов ---
@@ -194,7 +195,9 @@ class TestGenerateVCs:
         # normalize мог упростить And(True, x>0) до x>0, или оставить как есть
         # Главное — там должна фигурировать переменная x через сравнение > 0
         assert_str = str(left)
-        assert ">" in assert_str and "x" in assert_str
+        assert ">" in str(assert_vc.formula)
+        assert "x" in str(assert_vc.formula)
+        assert ">=" in str(assert_vc.formula)
 
     def test_loop_preserve_uses_wp_of_body(self):
         """VC сохранения инварианта должен использовать wp(body, I), а не просто I."""

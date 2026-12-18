@@ -3,7 +3,8 @@ from verifier.ast.nodes import (
     Var, Const, BinOp, UnaryOp, Not, And, Or, Implies,
     Skip, Assign, Seq, If, While, Program, Forall, Exists
 )
-from verifier.generator import generate_vcs, normalize
+from verifier.vc.generator import generate_vcs
+from verifier.vc.normalizer import normalize
 
 
 # --- Вспомогательные функции для создания узлов ---
