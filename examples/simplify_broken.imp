@@ -7,7 +7,7 @@ ensures result_denom > 0 and result_num * denom = num * result_denom and
     m := denom;
     i := 2;
     while i <= m do {
-        invariant m > 0 and denom > 0 and n * denom = num * m and i >= 2 and
+        invariant m > 0 and m <= denom and i <= m + 1 and n * denom = num * m and i >= 2 and
             (d > 1 and d <= m and d < i -> not (n % d = 0 and m % d = 0));
         variant 2 * m - i + 1
     } {
