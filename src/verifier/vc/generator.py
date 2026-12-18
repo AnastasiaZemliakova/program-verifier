@@ -5,7 +5,7 @@ from verifier.ast import (
     Program, Formula, Cmd, Skip, Assign, Seq,
     If, While, Assert, Assume, Not, And, Implies
 )
-from normalizer import normalize
+from .normalizer import normalize
 from verifier.wp import wp
 
 

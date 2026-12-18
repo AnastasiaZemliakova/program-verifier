@@ -130,9 +130,11 @@ class Z3Solver(Solver):
             logical_ops = {
                 "&&", "||", "and", "or",
                 "->", "=>", "∧", "∨", "/\\", "\\/",
+            }
+            comparison_ops = {
                 "=", "==", "!=", "<", "<=", ">", ">=",
             }
-            return node.op in logical_ops or node.op.lower() in {"and", "or"}
+            return node.op in logical_ops or node.op in comparison_ops
 
         return False
     
@@ -236,7 +238,7 @@ class Z3Solver(Solver):
             if op == "*":
                 return l * r
             if op == "/":
-                return z3.Div(l, r)
+                return l / r
             if op == "%":
                 return l % r
             if op == "<":
@@ -301,9 +303,12 @@ class Z3Solver(Solver):
         )
 
     @staticmethod
-    def _build_unknown_verdict(reason: str, unknown_vcs: List[VC]) -> Verdict:
+    def _build_unknown_verdict(
+        reason: str,
+        unknown_vcs: List[VC]
+    ) -> Verdict:
         return Verdict(
             status="unknown",
             reason=reason,
-            failed_vcs=None,
+            unknown_vcs=unknown_vcs,
         )
