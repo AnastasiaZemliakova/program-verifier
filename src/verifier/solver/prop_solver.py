@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional, Tuple
 
-from verifier.ast.nodes import (
+from verifier.ast import (
     Var,
     Const,
     BinOp,
@@ -78,7 +78,8 @@ class CNFEncoder:
 
     def encode(self, formula) -> int:
         """
-        Кодирует AST формулы в CNF.
+        Кодирует AST формулы в CNF методом Цейтина.
+
         Возвращает литерал, представляющий формулу.
         Отрицательное значение означает отрицание переменной.
         """
@@ -113,38 +114,55 @@ class CNFEncoder:
 
         # Унарные операции
         if isinstance(formula, UnaryOp):
-            if formula.op in ("¬", "!", "not"):
+            if formula.op.lower() in ("¬", "!", "not"):
                 return -self.encode(formula.expr)
 
             raise UnsupportedFormula(
                 f"Неподдерживаемая унарная операция: {formula.op}"
             )
 
-        # Логические связки
+        # Логическое И
         if isinstance(formula, And):
             left = self.encode(formula.left)
             right = self.encode(formula.right)
+
             return self.encode_binary(left, right, "and")
 
+        # Логическое ИЛИ
         if isinstance(formula, Or):
             left = self.encode(formula.left)
             right = self.encode(formula.right)
+
             return self.encode_binary(left, right, "or")
 
+        # Импликация
         if isinstance(formula, Implies):
             left = self.encode(formula.left)
             right = self.encode(formula.right)
+
             return self.encode_binary(left, right, "implies")
 
         # Поддержка логических BinOp из AST
         if isinstance(formula, BinOp):
             operations = {
+                # AND
                 "∧": "and",
+                "&&": "and",
+                "/\\": "and",
+                "and": "and",
+
+                # OR
                 "∨": "or",
+                "||": "or",
+                "\\/": "or",
+                "or": "or",
+
+                # IMPLIES
                 "->": "implies",
+                "=>": "implies",
             }
 
-            operation = operations.get(formula.op)
+            operation = operations.get(formula.op.lower())
 
             if operation is None:
                 raise UnsupportedFormula(
