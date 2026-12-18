@@ -85,9 +85,37 @@ def _collect_loop_vcs(
             path_context,
         )
 
-        # Переносим условие пути в состояние после первой команды.
-        next_path_context = wp(cmd.first, path_context)
-        next_prefix = _append_command(prefix, cmd.first)
+        # Учитываем состояние после выполнения первой команды.
+        if isinstance(cmd.first, While):
+            modified = _modified_vars(cmd.first.body)
+
+            # Условия пути, зависящие от изменяемых циклом переменных,
+            # нельзя автоматически переносить за цикл.
+            if free_vars(path_context) & modified:
+                stable_path_context = Const(True)
+            else:
+                stable_path_context = path_context
+
+            next_path_context = And(
+                stable_path_context,
+                And(
+                    cmd.first.invariant,
+                    Not(cmd.first.cond),
+                ),
+            )
+
+            clean_prefix = _remove_stale_assumptions(
+                prefix,
+                modified,
+            )
+
+            next_prefix = _append_command(
+                clean_prefix,
+                _command_after(cmd.first),
+            )
+        else:
+            next_path_context = wp(cmd.first, path_context)
+            next_prefix = _append_command(prefix, cmd.first)
 
         _collect_loop_vcs(
             vcs,
@@ -197,6 +225,7 @@ def _collect_loop_vcs(
                 free_vars(variant)
                 | free_vars(inv)
                 | free_vars(cond)
+                | _modified_vars(cmd.body)
             )
 
             snapshot_name = fresh_name(
@@ -228,7 +257,7 @@ def _collect_loop_vcs(
         )
 
         loop_body_path_context = And(
-            path_context,
+            stable_path_context,
             And(inv, cond),
         )
 

@@ -63,8 +63,13 @@ class Z3Solver(Solver):
         free_vars: Dict[str, z3.ExprRef] = {}
         bound_vars: Dict[str, z3.ExprRef] = {}
 
-        # Корень vc.formula всегда находится в булевом контексте (expect_bool=True)
-        z3_vc = self._translate(vc.formula, free_vars, bound_vars, expect_bool=True)
+        # Корень vc.formula всегда находится в булевом контексте.
+        z3_vc = self._translate(
+            vc.formula,
+            free_vars,
+            bound_vars,
+            expect_bool=True,
+        )
 
         solver = z3.Solver()
         solver.set("timeout", timeout_ms)
@@ -77,6 +82,69 @@ class Z3Solver(Solver):
         status = solver.check()
         return status, solver, free_vars, smt2_dump
 
+    @staticmethod
+    def _collect_boolean_vars(node: Union[Formula, Expr]) -> Set[str]:
+        """Находит переменные, которые используются в булевом контексте."""
+        boolean_vars: Set[str] = set()
+        def is_known_boolean(expr: Union[Formula, Expr]) -> bool:
+            if isinstance(expr, Var):
+                return expr.name in boolean_vars
+            if isinstance(expr, Const):
+                return isinstance(expr.value, bool)
+            if isinstance(expr, (Not, And, Or, Implies, Forall, Exists)):
+                return True
+            if isinstance(expr, BinOp):
+                return Z3Solver._is_boolean_node(expr)
+            return False
+
+        def visit(expr: Union[Formula, Expr], expect_bool: bool) -> None:
+            if isinstance(expr, Var):
+                if expect_bool:
+                    boolean_vars.add(expr.name)
+                return
+            if isinstance(expr, Const):
+                return
+            if isinstance(expr, Not):
+                visit(expr.formula, True)
+                return
+            if isinstance(expr, (And, Or, Implies)):
+                visit(expr.left, True)
+                visit(expr.right, True)
+                return
+            if isinstance(expr, (Forall, Exists)):
+                visit(expr.body, True)
+                return
+            if isinstance(expr, UnaryOp):
+                visit(expr.expr, False)
+                return
+            if isinstance(expr, BinOp):
+                if expr.op in {
+                    "&&", "||", "and", "or","->", "=>", "∧", "∨", "/\\", "\\/",}:
+                    visit(expr.left, True)
+                    visit(expr.right, True)
+                    return
+
+                if expr.op in {"=", "==", "!="}:
+                    left_bool = is_known_boolean(expr.left)
+                    right_bool = is_known_boolean(expr.right)
+                    if left_bool:
+                        visit(expr.right, True)
+                    elif right_bool:
+                        visit(expr.left, True)
+                    return
+
+                if expr.op in {"<", "<=", ">", ">=", "+", "-", "*", "/", "%"}:
+                    visit(expr.left, False)
+                    visit(expr.right, False)
+                    return
+        # Повторяем обход, чтобы распространять информацию о типах
+        # через цепочки сравнений.
+        previous: Set[str] = set()
+        while previous != boolean_vars:
+            previous = set(boolean_vars)
+            visit(node, True)
+        return boolean_vars
+    
     # ------------------------------------------------------------------
     # Трансляция verifier.ast -> Z3
     # ------------------------------------------------------------------
@@ -185,11 +253,19 @@ class Z3Solver(Solver):
 
         # Кванторы: Forall(var, body), Exists(var, body)
         if isinstance(node, (Forall, Exists)):
-            q_var = z3.Int(node.var)
-            new_bound = {**bound_vars, node.var: q_var}
-            body = self._translate(node.body, free_vars, new_bound, expect_bool=True)
-            return z3.ForAll([q_var], body) if isinstance(node, Forall) else z3.Exists([q_var], body)
+            # Создаём уникальный символ для каждого вхождения
+            # связанной переменной. Это важно при затенении имён:
+            q_var = z3.FreshConst(z3.IntSort(),prefix=f"{node.var}_bound")
 
+            # Копия окружения сохраняет внешние переменные,
+            # но внутренний квантор временно перекрывает имя.
+            new_bound = dict(bound_vars)
+            new_bound[node.var] = q_var
+            body = self._translate(node.body,free_vars,new_bound,expect_bool=True,)
+            if isinstance(node, Forall):
+                return z3.ForAll([q_var], body)
+            return z3.Exists([q_var], body)
+        
         # Унарный минус: UnaryOp('-', expr)
         if isinstance(node, UnaryOp):
             operand = getattr(node, "operand", getattr(node, "expr", None))
@@ -218,8 +294,23 @@ class Z3Solver(Solver):
 
             # Арифметика и сравнения
             if op in {"=", "==","!="}:
-                left_is_bool = self._is_boolean_node(node.left)
-                right_is_bool = self._is_boolean_node(node.right)
+                left_is_bool = (
+                    self._is_boolean_node(node.left)
+                    or (
+                        isinstance(node.left, Var)
+                        and node.left.name in free_vars
+                        and z3.is_bool(free_vars[node.left.name])
+                    )
+                )
+
+                right_is_bool = (
+                    self._is_boolean_node(node.right)
+                    or (
+                        isinstance(node.right, Var)
+                        and node.right.name in free_vars
+                        and z3.is_bool(free_vars[node.right.name])
+                    )
+                )
                 if left_is_bool or right_is_bool:
                     l = self._translate(node.left, free_vars, bound_vars, expect_bool=True)
                     r = self._translate(node.right, free_vars, bound_vars, expect_bool=True)
