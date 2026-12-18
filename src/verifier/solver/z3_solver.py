@@ -115,7 +115,27 @@ class Z3Solver(Solver):
                 f"expected {expected_sort}, got {var.sort()}"
             )
         return var
+    
+    @staticmethod
+    def _is_boolean_node(node: Union[Formula, Expr]) -> bool:
+        """Определяет, возвращает ли AST-узел булево значение."""
 
+        if isinstance(node, (Not, And, Or, Implies, Forall, Exists)):
+            return True
+
+        if isinstance(node, Const):
+            return isinstance(node.value, bool)
+
+        if isinstance(node, BinOp):
+            logical_ops = {
+                "&&", "||", "and", "or",
+                "->", "=>", "∧", "∨", "/\\", "\\/",
+                "=", "==", "!=", "<", "<=", ">", ">=",
+            }
+            return node.op in logical_ops or node.op.lower() in {"and", "or"}
+
+        return False
+    
     def _translate(
         self,
         node: Union[Formula, Expr],
@@ -125,11 +145,12 @@ class Z3Solver(Solver):
     ) -> z3.ExprRef:
         # Константы: bool (True/False) или int
         if isinstance(node, Const):
-            # В Python isinstance(True, int) == True, поэтому bool проверяем первым!
             if isinstance(node.value, bool):
                 return z3.BoolVal(node.value)
             if isinstance(node.value, int):
                 return z3.IntVal(node.value)
+            if isinstance(node.value, (float, Fraction)):
+                return z3.RealVal(str(node.value))
             raise ValueError(f"Unsupported Const value: {node.value!r}")
 
         # Переменная
@@ -193,30 +214,16 @@ class Z3Solver(Solver):
                     return z3.Implies(l, r)
 
             # Арифметика и сравнения
-            if op in {"=", "=="}:
-                left_is_bool = (
-                    isinstance(node.left, (Not, And, Or, Implies))
-                    or (
-                        isinstance(node.left, Const)
-                        and isinstance(node.left.value, bool)
-                    )
-                )
-                right_is_bool = (
-                    isinstance(node.right, (Not, And, Or, Implies))
-                    or (
-                        isinstance(node.right, Const)
-                        and isinstance(node.right.value, bool)
-                    )
-                )
-
-                # Если одна из сторон явно логическая,
-                # обе стороны должны быть Bool
+            if op in {"=", "==","!="}:
+                left_is_bool = self._is_boolean_node(node.left)
+                right_is_bool = self._is_boolean_node(node.right)
                 if left_is_bool or right_is_bool:
                     l = self._translate(node.left, free_vars, bound_vars, expect_bool=True)
                     r = self._translate(node.right, free_vars, bound_vars, expect_bool=True)
                 else:
                     l = self._translate(node.left, free_vars, bound_vars, expect_bool=False)
                     r = self._translate(node.right, free_vars, bound_vars, expect_bool=False)
+                if op == "!=": return l != r
                 return l == r
             l = self._translate(node.left, free_vars, bound_vars, expect_bool=False)
             r = self._translate(node.right, free_vars, bound_vars, expect_bool=False)
