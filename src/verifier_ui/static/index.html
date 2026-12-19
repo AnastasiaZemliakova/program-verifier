@@ -7,13 +7,16 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div>
+        <p class="eyebrow">Логика программ</p>
+        <h1>Верификатор программ</h1>
+      </div>
+    </div>
+  </header>
   <main>
-    <header>
-      <p class="eyebrow">Логика программ</p>
-      <h1>Верификатор программ</h1>
-      <p class="intro">Проверка частичной корректности программы по её спецификации.</p>
-    </header>
-
+    <p class="intro">Проверка частичной корректности программы по её спецификации.</p>
     <section class="controls" aria-label="Параметры проверки">
       <label id="example-control">Пример программы <select id="example"></select></label>
       <label>Решатель <select id="solver">
@@ -23,21 +26,26 @@
       <button id="run">Проверить программу</button>
     </section>
 
-    <div class="workspace">
-      <section class="card editor">
-        <div class="card-head"><h2>Исходный код</h2><span id="filename"></span></div>
-        <div class="editor-body">
-          <div class="gutter" id="gutter" aria-hidden="true"></div>
-          <div class="code-area">
-            <div id="highlight" aria-hidden="true"></div>
-            <textarea id="source" aria-label="Исходный код программы" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
-          </div>
+    <section class="card editor">
+      <div class="card-head">
+        <div class="section-title"><span class="section-number">01</span><h2>Исходный код</h2></div>
+        <span id="filename"></span>
+      </div>
+      <div class="editor-body">
+        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <div class="code-area">
+          <div id="highlight" aria-hidden="true"></div>
+          <textarea id="source" aria-label="Исходный код программы" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
         </div>
-        <p class="editor-foot">Код можно редактировать. Ctrl + Enter запускает проверку.</p>
-      </section>
+      </div>
+      <p class="editor-foot">Код можно редактировать. Ctrl + Enter запускает проверку.</p>
+    </section>
 
+    <div class="review-grid">
       <section class="card result" aria-live="polite">
-        <div class="card-head"><h2>Результат проверки</h2></div>
+        <div class="card-head">
+          <div class="section-title"><span class="section-number">02</span><h2>Результат проверки</h2></div>
+        </div>
         <div class="result-body">
           <div id="verdict" class="verdict neutral"><span id="symbol" aria-hidden="true">–</span><strong id="verdict-title">Ожидание</strong></div>
           <p id="description">Запустите проверку программы.</p>
@@ -49,12 +57,15 @@
           </div>
         </div>
       </section>
-    </div>
 
-    <section class="card conditions-card">
-      <div class="card-head"><h2>Условия корректности (VC)</h2><span id="count"></span></div>
-      <div id="conditions"><p class="empty">Условия появятся после проверки.</p></div>
-    </section>
+      <section class="card conditions-card">
+        <div class="card-head">
+          <div class="section-title"><span class="section-number">03</span><h2>Условия корректности</h2></div>
+          <span id="count"></span>
+        </div>
+        <div id="conditions"><p class="empty">Условия появятся после проверки.</p></div>
+      </section>
+    </div>
     <footer>Верификатор программ · Проверка частичной корректности</footer>
   </main>
   <script src="/app.js"></script>
