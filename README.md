@@ -45,4 +45,37 @@ program-verifier/
 | 10 | Камнева Злата Вячеславовна | Документация и исследовательская часть |
 
 
+## Тесты и запуск
+выполнете в командной строке в папке проекта
 
+Запуситть программу:
+```bash
+# Активировать виртуальное окружение
+.\.venv\Scripts\Activate.ps1
+
+# Установить зависимости интерфейса
+python -m pip install -r requirements-ui.txt
+
+# Добавить src в путь поиска Python
+$env:PYTHONPATH = (Resolve-Path .\src).Path
+
+# Запустить визуализатор
+python -m verifier_ui.app
+```
+
+Запустить все тесты
+```bash
+# Активировать виртуальное окружение
+.\.venv\Scripts\Activate.ps1
+
+# Установить зависимости
+python -m pip install --upgrade pip
+python -m pip install -r requirements-ui.txt
+python -m pip install hypothesis
+
+# Добавить src в путь поиска Python
+$env:PYTHONPATH = (Resolve-Path .\src).Path
+
+# Запустить все тесты
+python -m pytest -v -ra
+```
