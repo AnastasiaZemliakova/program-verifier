@@ -131,8 +131,12 @@ def run_verification(source, solver_name):
             "model": {k: str(v).lower() if isinstance(v, bool) else str(v)
                       for k, v in (verdict.model or {}).items()},
         })
-    failed = next((c for c in conditions if c["status"] == "failed"), None)
-    unknown = next((c for c in conditions if c["status"] == "unknown"), None)
+    failed = next((c for c in conditions if c["status"] == "failed" and c["name"].startswith("loop_preserve")),None)
+    if failed is None:failed = next((c for c in conditions
+         if c["status"] == "failed"
+         and c["name"].startswith("loop_init")),None)
+    if failed is None: failed = next((c for c in conditions if c["status"] == "failed"),None)
+    unknown = next((c for c in conditions if c["status"] == "unknown"),None)
     status = "failed" if failed else "unknown" if unknown else "proved"
     return {"status": status, "conditions": conditions,
             "focus": (failed or unknown or {}).get("line"),
